@@ -133,7 +133,7 @@
 
   /* add or change a field */
   /* village parcels: a file the user opens once, kept on this phone. PARCELS lists files published with the app. */
-  const PARCELS = []; let vil = [], how = 'draw', plines = null, survey = null;
+  const PARCELS = ['parcels/cheruku_cherla.json']; let vil = [], how = 'draw', plines = null, survey = null;
   const store = () => caches.open('cwa-parcels');
   const takeParcels = j => { if (j?.kind !== 'cwa-parcels' || !Array.isArray(j.villages)) throw Error('kind'); for (const v of j.villages) { if (!Array.isArray(v.o) || typeof v.p !== 'object') throw Error('shape'); vil = vil.filter(x => x.code !== v.code || x.mandal !== v.mandal); vil.push(v); } };
   const ringOf = (v, n) => { const d = v.p[n], o = []; let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; o.push([+(v.o[0] + x / 1e6).toFixed(6), +(v.o[1] + y / 1e6).toFixed(6)]); } return o; };

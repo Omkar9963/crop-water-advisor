@@ -1,9 +1,6 @@
-
-# Village parcel files stay out of the public repository
-*parcels*.json
+# Raw parcel downloads stay out; only the small app files in parcels/ are published
 *.shp
 *.dbf
 *.shx
 *.gpkg
 *.zip
-Cheruku_Cherla.json
