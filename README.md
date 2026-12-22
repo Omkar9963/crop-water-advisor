@@ -42,7 +42,7 @@ Fields are saved only on the user's phone. The position of a field is sent to th
 
 - Main crops: maize, cotton, chilli, groundnut, bengal gram (FAO-56 values). Only maize has a yield loss estimate.
 - Crops grown in between: the satellite sees the whole mix. The crop with the shallowest roots or lowest p sets the irrigation point. Crops without a FAO-56 row do not change it.
-- Survey numbers are only a note. Land-record parcels are not included.
+- Survey number search needs a village file, opened once on the phone (`tools/parcels_to_app.py` makes it from a parcel shapefile). Village files are not in this repository. Parcel lines are for finding a field, not a legal boundary.
 - Soil below the roots at sowing is a farmer's answer (wet, moist, dry), not a measurement.
 - Cloudy weeks: growth after the last clear photo follows the FAO-56 curve scaled to the field.
 - Open-Meteo, Nominatim and Esri free use has limits. Check their terms before a public launch.

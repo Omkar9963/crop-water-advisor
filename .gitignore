@@ -1,0 +1,9 @@
+
+# Village parcel files stay out of the public repository
+*parcels*.json
+*.shp
+*.dbf
+*.shx
+*.gpkg
+*.zip
+Cheruku_Cherla.json
