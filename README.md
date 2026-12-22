@@ -6,7 +6,7 @@ Development version. Daily irrigation advice for maize fields in Andhra Pradesh.
 
 ## How it works
 
-1. The farmer chooses district, mandal and village from lists or on the map. Where survey parcels are loaded, he types or touches his survey number. Elsewhere he touches the corners of the field.
+1. The farmer chooses district, mandal and village from lists or on the map. Where survey parcels are loaded, he chooses his survey number from a list or touches the parcel. Elsewhere he touches the corners of the field.
 2. The app gets the data for that field in the browser.
 3. A daily FAO-56 dual crop coefficient balance runs from sowing to today, then 15 days ahead with the forecast.
 4. The app shows the water left for the roots, the crop water need of each day, and how many hours to run the pump.
