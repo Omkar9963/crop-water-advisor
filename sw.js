@@ -1,5 +1,5 @@
 // Keeps the app opening without signal. Data copies are handled in live.js.
-const NAME = 'cwa-app-3';
+const NAME = 'cwa-app-4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
