@@ -74,6 +74,9 @@ window.Live = (() => {
     let days = 0; while (days < n && m[add(sow, days)]) days++; if (days <= T) throw Error('Weather is missing for ' + add(sow, days)); const a = Array.from({ length: days }, (_, i) => m[add(sow, i)]); return { n: days, eto: a.map(x => x[0]), p: a.map(x => x[1]), u: a.map(x => x[2]), rh: a.map(x => x[3]), tx: a.map(x => x[4]), scaled: near };
   }
 
+  /* hours of the next days, for field work */
+  async function hours(lat, lon) { const j = await (await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,weather_code&timezone=Asia%2FKolkata&forecast_days=7`, 2)).json(); return { h: j.hourly, d: j.daily }; }
+
   /* soil map */
   async function soil(lat, lon) {
     const D = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm'], j = await (await get(`https://rest.isric.org/soilgrids/v2.0/properties/query?lon=${lon.toFixed(4)}&lat=${lat.toFixed(4)}&property=wv0033&property=wv1500&${D.map(d => 'depth=' + d).join('&')}&value=mean`, 1e5)).json();
@@ -92,7 +95,7 @@ window.Live = (() => {
     const cr = window.Engine.blend(f.crop, f.inter), SEASON = cr.l.reduce((a, b) => a + b, 0), full = cr.l[0] + cr.l[1]; C = { ini: .15, mid: cr.mid, end: cr.end, l: cr.l, nmax: .88 };
     const g = grid(f.ring), now = today(), sow = f.sow, over = between(sow, now) > SEASON, T = Math.min(between(sow, now), SEASON), n0 = Math.min(T + (over ? 1 : FORECAST + 1), SEASON + 1), cells = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (inside(x + .5, y + .5, g.px)) cells.push([x, y]);
     const a = area(g.px) * 100; let core = cells.map((_, i) => i); if (a > 1500) { const q = core.filter(i => edge(cells[i][0] + .5, cells[i][1] + .5, g.px) >= .5); if (q.length > 3) core = q; } const notes = [];
-    tell('Getting the weather'); const W = weather(g.lat, g.lon, sow, n0, T); W.catch(() => { }); const G = land(g.lon, g.lat).catch(() => null), Q = f.soil === 'map' ? soil(g.lat, g.lon).catch(() => null) : null; let late = null;
+    tell('Getting the weather'); const W = weather(g.lat, g.lon, sow, n0, T); W.catch(() => { }); const G = land(g.lon, g.lat).catch(() => null), HW = hours(g.lat, g.lon).catch(() => null), Q = f.soil === 'map' ? soil(g.lat, g.lon).catch(() => null) : null; let late = null;
     const clear = await satellite(g, cells, core, add(sow, -45), over ? add(sow, SEASON) : now, (i, m) => tell(`Reading satellite photos, ${i} of ${m}`)); const w = await W; tell('Working out the water'); const n = w.n, c = crop(clear, sow, n), sm = Q && await Promise.race([Q, new Promise(r => setTimeout(r, 4000))]), sl = Q ? sm || window.Engine.SOILS.red : window.Engine.SOILS[f.soil], zm = Math.max(.3, Math.min(cr.zr, sl.zr || .9));
     // The free soil service can be slow: go on with red loam and correct it when the answer comes.
     if (Q && !sm) { late = Q; notes.push('The soil map has not answered yet, so red loam is used for now. You can choose your soil in My fields.'); }
@@ -101,7 +104,7 @@ window.Live = (() => {
     const S = { start: sow, n, eto: w.eto, p: w.p, u: w.u, rh: w.rh, nd: c.nd, kcb: c.kcb, fc: c.fc, zr: Array.from({ length: n }, (_, i) => .3 + (zm - .3) * clamp(i / full, 0, 1)) }, K = c.kept, xs = K.map(x => between(sow, x.d));
     const cellND = cells.map((_, i) => { if (!K.length) return c.nd; const dv = lerpDays(xs, K.map(x => x.v[i] == null ? 0 : x.v[i] - x.m), n); return c.nd.map((v, d) => clamp(v + dv[d], .02, .95)); });
     const cellS = cellND.map(nd => { const q = nd.map(v => (v - c.nmin) / (C.nmax - c.nmin)); return { ...S, nd, kcb: q.map(v => clamp(C.mid * v, C.ini, C.mid)), fc: q.map(v => clamp(v, .001, .99)) }; });
-    return { S, T, over, crop: cr, end: SEASON, tx: w.tx, cells, cellS, poly: g.px, area: a, soil: sl, notes, nmin: c.nmin, bare: c.bare, scaled: w.scaled, last: K.length ? K[K.length - 1].d : null, sat: K.map(x => between(sow, x.d)), film: K.slice(-14).map(x => ({ d: x.d, i: between(sow, x.d), url: item(g, x.id, 96, Math.round(96 * g.h / g.w), 'assets=visual&asset_bidx=' + encodeURIComponent('visual|1,2,3')) })), gw: g.w, gh: g.h, ground: { x: g.w / 2 - 48, y: g.h / 2 - 48, w: 96 }, photo: await G, late };
+    return { S, T, over, crop: cr, end: SEASON, tx: w.tx, cells, cellS, poly: g.px, area: a, soil: sl, notes, nmin: c.nmin, bare: c.bare, scaled: w.scaled, last: K.length ? K[K.length - 1].d : null, sat: K.map(x => between(sow, x.d)), film: K.slice(-14).map(x => ({ d: x.d, i: between(sow, x.d), url: item(g, x.id, 96, Math.round(96 * g.h / g.w), 'assets=visual&asset_bidx=' + encodeURIComponent('visual|1,2,3')) })), gw: g.w, gh: g.h, ground: { x: g.w / 2 - 48, y: g.h / 2 - 48, w: 96 }, photo: await G, late, wx: await HW };
   }
   const search = async q => (await (await get('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=' + encodeURIComponent(q), 720)).json()).map(r => ({ name: r.display_name.split(', ').slice(0, 3).join(', '), lat: +r.lat, lon: +r.lon }));
   return { build, search, ringArea, today, add, between };
