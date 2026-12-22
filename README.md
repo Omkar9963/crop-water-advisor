@@ -6,7 +6,7 @@ Development version. Daily irrigation advice for maize fields in Andhra Pradesh.
 
 ## How it works
 
-1. The farmer finds the village on a satellite map and touches the corners of the field.
+1. The farmer chooses district, mandal and village from lists or on the map. Where survey parcels are loaded, he types or touches his survey number. Elsewhere he touches the corners of the field.
 2. The app gets the data for that field in the browser.
 3. A daily FAO-56 dual crop coefficient balance runs from sowing to today, then 15 days ahead with the forecast.
 4. The app shows the water left for the roots, the crop water need of each day, and how many hours to run the pump.
@@ -17,7 +17,7 @@ Development version. Daily irrigation advice for maize fields in Andhra Pradesh.
 | ET0, rain, wind, humidity, forecast | Open-Meteo; ERA5-Land for days older than about 90 days |
 | Soil water limits, when the farmer is not sure | ISRIC SoilGrids |
 | Map photo | Esri World Imagery |
-| Village search | OpenStreetMap Nominatim |
+| District, mandal and village names and boundaries (`places/`) | © OpenStreetMap contributors, Open Database License (ODbL), taken 22 December 2026 |
 
 ## Files
 
@@ -43,9 +43,10 @@ Fields are saved only on the user's phone. The position of a field is sent to th
 - Main crops: maize, cotton, chilli, groundnut, bengal gram (FAO-56 values). Only maize has a yield loss estimate.
 - Crops grown in between: the satellite sees the whole mix. The crop with the shallowest roots or lowest p sets the irrigation point. Crops without a FAO-56 row do not change it.
 - Survey number search covers Cheruku Cherla village, Midthur mandal, Nandyal district (`parcels/`). Source: Bhu Naksha, Andhra Pradesh. Survey numbers and shapes only, no owner details. Other villages can be opened from a file made with `tools/parcels_to_app.py`. Parcel lines are for finding a field, not a legal boundary.
+- Village names come from OpenStreetMap. Some villages are missing, spelled differently from the revenue records, or placed in the wrong mandal near a boundary.
 - Soil below the roots at sowing is a farmer's answer (wet, moist, dry), not a measurement.
 - Cloudy weeks: growth after the last clear photo follows the FAO-56 curve scaled to the field.
-- Open-Meteo, Nominatim and Esri free use has limits. Check their terms before a public launch.
+- Open-Meteo and Esri free use has limits. Check their terms before a public launch.
 
 ## Run it on a computer
 
