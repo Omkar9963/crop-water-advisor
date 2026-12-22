@@ -7,7 +7,7 @@ window.Stage = (() => {
   const T = THREE; let R; try { R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return off; }
   const W = 9, D = 5.4, H = 3.4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lin = c => new T.Color(c).convertSRGBToLinear();
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  let ratio = Math.min(devicePixelRatio, 1.75); R.setPixelRatio(ratio); R.outputEncoding = T.sRGBEncoding;
+  let ratio = Math.min(devicePixelRatio, 1.5); R.setPixelRatio(ratio); R.outputEncoding = T.sRGBEncoding;
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; box.prepend(R.domElement);
   const S = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .5, 90), F = new T.Group(), M = new T.Group(); S.add(F, M); S.fog = new T.Fog(lin('#d9edf3'), 200, 300);
   S.add(new T.HemisphereLight(0xeaf6ff, 0x9c7a50, .72)); const sun = new T.DirectionalLight(0xfff1d2, 1.25); sun.position.set(-7, 10, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 3; sun.shadow.bias = -.0012; Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 26 }); S.add(sun);
@@ -51,6 +51,7 @@ window.Stage = (() => {
     for (let i = 0; i < 2600; i++) { cx.fillStyle = i % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,235,205,.09)'; const r = .6 + rnd() * 2.2; cx.fillRect(rnd() * 1024, rnd() * 400, r * 2, r); }
     for (let i = 0; i < 70; i++) { const y = 60 + rnd() * 340, r = 2 + rnd() * 6; cx.fillStyle = i % 3 ? k(.7) : k(1.4); cx.beginPath(); cx.ellipse(rnd() * 1024, y, r * 1.5, r, rnd() * 3, 0, 7); cx.fill(); } tex.needsUpdate = true;
   }
+  paint('#8a5a35');
   /* roots of the front row */
   const rv = [], rn = [], ri = [], rootG = new T.BufferGeometry(); xs.forEach(x => { for (let i = 0; i < 7; i++) { const a = (i - 3) * .1, dp = 1 - Math.abs(i - 3) * .13, pts = []; for (let k = 0; k <= 5; k++) pts.push(new T.Vector3(clamp(x + a * k * .75 + (rnd() - .5) * .11 * k * .5, -W / 2 + .03, W / 2 - .03), -k / 5 * dp, D / 2 + .012)); const g = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, i === 3 ? .017 : .009, 4), o = rv.length / 3; rv.push(...g.attributes.position.array); rn.push(...g.attributes.normal.array); ri.push(...[...g.index.array].map(q => q + o)); } });
   rootG.setAttribute('position', new T.Float32BufferAttribute(rv, 3)); rootG.setAttribute('normal', new T.Float32BufferAttribute(rn, 3)); rootG.setIndex(ri); const roots = new T.Mesh(rootG, std('#f3e2bf', { emissive: '#5a4526' })); F.add(roots);
@@ -100,7 +101,7 @@ window.Stage = (() => {
     if (moving && M.visible) { let s = 0; cells.forEach((c, i) => { const d = (hT[i] - hN[i]) * k; hN[i] += d; s += Math.abs(hT[i] - hN[i]); cN[i].lerp(cT[i], k); o3.position.set((c[0] + .5 - cen[0]) * u, .02, (c[1] + .5 - cen[1]) * u); o3.rotation.set(0, 0, 0); o3.scale.set(1, Math.max(.001, hN[i]), 1); o3.updateMatrix(); cols.setMatrixAt(i, o3.matrix); cols.setColorAt(i, cN[i]); }); cols.instanceMatrix.needsUpdate = cols.instanceColor.needsUpdate = true; if (s < .002) moving = false; }
     if (ch > .0005 || dirty > 0) { R.shadowMap.needsUpdate = true; dirty--; }
     const sway = still || drag ? 0 : Math.sin(t * .22) * .05; F.rotation.y = yaw[0] + sway; M.rotation.y = yaw[1] + sway;
-    const z = Math.max(1.04, 1.26 / a), q = Math.max(1.3, 1.25 / a) * clamp(span / 4, .8, 3.2), L = (x, y) => x + (y - x) * m; S.fog.near = L(200, 17 * q); S.fog.far = L(300, 34 * q);
+    const z = Math.max(1.24, 1.26 / a), q = Math.max(1.3, 1.25 / a) * clamp(span / 4, .8, 3.2), L = (x, y) => x + (y - x) * m; S.fog.near = L(200, 17 * q); S.fog.far = L(300, 34 * q);
     cam.position.set(L(.2, 0), L((3.9 + tilt[0]) * z, (8.6 + tilt[1]) * q), L(16.2 * z, 10.6 * q)); cam.lookAt(L(.2, 0), L(-.55, .2), 0); const up = L(phone ? 34 : 24, phone ? 46 : 40); cam.setViewOffset(bw, bh, 0, up, bw, bh); R.render(S, cam);
     for (const g of tags) { g.e.style.opacity = 1 - Math.min(1, m * 4); if (m < .3) { v3.set(W / 2 + .1, -H + g.f * H, D / 2).applyMatrix4(F.matrixWorld).project(cam); g.e.style.transform = `translate3d(${Math.min(bw - g.w - 6, (v3.x + 1) / 2 * bw + 6)}px,${(1 - v3.y) / 2 * bh - 13}px,0)`; } }
   }
