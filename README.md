@@ -30,13 +30,18 @@ Development version. Daily irrigation advice for maize fields in Andhra Pradesh.
 | `demo_season.js`, `demo_sat.js` | Demo field, rabi 2025-26 |
 | `sw.js` | Opens the app without signal |
 
+## Runoff
+
+SCS curve number. The curve number moves with the wetness of the topsoil (AquaCrop reference manual v7.2, equations 3.7g and 3.7h, here with initial abstraction 0.2 S and the FAO-56 topsoil layer). With bunds around the field, runoff is zero. The demo field uses the fixed curve number, to match the project's Python engine.
+
 ## Privacy
 
 Fields are saved only on the user's phone. The position of a field is sent to the data services above to get its data. The mulch photo is read on the phone and not kept. Do not add farmer names, phone numbers, land records or keys to this repository.
 
 ## Known limits
 
-- Maize only. Other crops in the field are shown but do not change the calculation.
+- Main crops: maize, cotton, chilli, groundnut, bengal gram (FAO-56 values). Only maize has a yield loss estimate.
+- Crops grown in between: the satellite sees the whole mix. The crop with the shallowest roots or lowest p sets the irrigation point. Crops without a FAO-56 row do not change it.
 - Survey numbers are only a note. Land-record parcels are not included.
 - Soil below the roots at sowing is a farmer's answer (wet, moist, dry), not a measurement.
 - Cloudy weeks: growth after the last clear photo follows the FAO-56 curve scaled to the field.

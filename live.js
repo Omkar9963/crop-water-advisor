@@ -3,7 +3,7 @@
 //   Soil: ISRIC SoilGrids. Photo map: Esri World Imagery. Place search: OpenStreetMap Nominatim.
 // The rules follow engine/ndvi.py, engine/kc.py, engine/openmeteo.py and engine/field.py.
 window.Live = (() => {
-  const PC = 'https://planetarycomputer.microsoft.com/api', DAY = 864e5, SEASON = 125, FORECAST = 15;
+  const PC = 'https://planetarycomputer.microsoft.com/api', DAY = 864e5, FORECAST = 15;
   const iso = t => new Date(t).toISOString().slice(0, 10), num = s => Date.parse(s + 'T00:00Z'), today = () => iso(Date.now() + 5.5 * 36e5), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const add = (s, d) => iso(num(s) + d * DAY), between = (a, b) => Math.round((num(b) - num(a)) / DAY);
 
@@ -52,9 +52,9 @@ window.Live = (() => {
   }
   const lerpDays = (xs, ys, n) => Array.from({ length: n }, (_, i) => { let k = xs.findIndex(x => x >= i); if (k < 0) return ys[ys.length - 1]; if (!k) return ys[0]; return ys[k - 1] + (ys[k] - ys[k - 1]) * (i - xs[k - 1]) / (xs[k] - xs[k - 1]); });
 
-  /* maize: crop_params.csv; Kcb from NDVI, then the FAO-56 curve scaled to the field */
-  const C = { ini: .15, mid: 1.15, end: .15, l: [20, 35, 40, 30], nmax: .88 };
-  const fao = t => { const x = [0, 20, 55, 95, 125], y = [C.ini, C.ini, C.mid, C.mid, C.end]; if (t <= 0) return y[0]; for (let i = 1; i < 5; i++) if (t <= x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (t - x[i - 1]) / (x[i] - x[i - 1]); return C.end; };
+  /* crop: data/crop_params.csv; Kcb from NDVI, then the FAO-56 curve scaled to the field */
+  let C = { ini: .15, mid: 1.15, end: .15, l: [20, 35, 40, 30], nmax: .88 };
+  const fao = t => { const [a, b, c, d] = C.l, x = [0, a, a + b, a + b + c, a + b + c + d], y = [C.ini, C.ini, C.mid, C.mid, C.end]; if (t <= 0) return y[0]; for (let i = 1; i < 5; i++) if (t <= x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (t - x[i - 1]) / (x[i] - x[i - 1]); return C.end; };
   function crop(clear, sow, n) {
     const bare = clear.filter(x => x.d < sow && x.m < .2).map(x => x.m).sort((a, b) => a - b), nmin = bare.length ? (bare[(bare.length - 1) >> 1] + bare[bare.length >> 1]) / 2 : .142, kept = dropDips(clear);
     let nd; if (kept.length) { const d0 = kept[0].d, len = between(d0, kept[kept.length - 1].d) + 1, sm = savgol(lerpDays(kept.map(x => between(d0, x.d)), kept.map(x => x.m), len)); nd = Array.from({ length: n }, (_, i) => sm[clamp(between(d0, sow) + i, 0, len - 1)]); } else nd = Array(n).fill(nmin);
@@ -65,13 +65,13 @@ window.Live = (() => {
   }
 
   /* weather; ET0 of the forecast service scaled to ERA5-Land, data/et0_bias_monthly.csv */
-  const RATIO = [.926, .891, .917, .919, .971, .956, .898, .919, .945, .938, .942, .921], V = 'et0_fao_evapotranspiration,precipitation_sum,wind_speed_10m_mean,relative_humidity_2m_min';
+  const RATIO = [.926, .891, .917, .919, .971, .956, .898, .919, .945, .938, .942, .921], V = 'et0_fao_evapotranspiration,precipitation_sum,wind_speed_10m_mean,relative_humidity_2m_min,temperature_2m_max';
   async function weather(lat, lon, sow, n, T) {
     const at = `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&daily=${V}&timezone=Asia%2FKolkata`, now = today(), back = between(sow, now), m = {}, near = Math.hypot(lat - 15.8, lon - 78.3) <= .5;
-    const put = (j, scale) => j.daily.time.forEach((d, i) => { const e = j.daily.et0_fao_evapotranspiration[i]; if (e != null) m[d] = [e * (scale ? RATIO[+d.slice(5, 7) - 1] : 1), j.daily.precipitation_sum[i] ?? 0, (j.daily.wind_speed_10m_mean[i] ?? 7) / 3.6 * 4.87 / Math.log(67.8 * 10 - 5.42), j.daily.relative_humidity_2m_min[i] ?? 45]; });
+    const put = (j, scale) => j.daily.time.forEach((d, i) => { const e = j.daily.et0_fao_evapotranspiration[i]; if (e != null) m[d] = [e * (scale ? RATIO[+d.slice(5, 7) - 1] : 1), j.daily.precipitation_sum[i] ?? 0, (j.daily.wind_speed_10m_mean[i] ?? 7) / 3.6 * 4.87 / Math.log(67.8 * 10 - 5.42), j.daily.relative_humidity_2m_min[i] ?? 45, j.daily.temperature_2m_max?.[i] ?? null]; });
     if (back > 90) put(await (await get(`https://archive-api.open-meteo.com/v1/archive?${at}&models=era5_land&start_date=${sow}&end_date=${add(now, -88)}`, 240)).json(), false);
     put(await (await get(`https://api.open-meteo.com/v1/forecast?${at}&past_days=${clamp(back + 1, 1, 90)}&forecast_days=16`, 2)).json(), near);
-    let days = 0; while (days < n && m[add(sow, days)]) days++; if (days <= T) throw Error('Weather is missing for ' + add(sow, days)); const a = Array.from({ length: days }, (_, i) => m[add(sow, i)]); return { n: days, eto: a.map(x => x[0]), p: a.map(x => x[1]), u: a.map(x => x[2]), rh: a.map(x => x[3]), scaled: near };
+    let days = 0; while (days < n && m[add(sow, days)]) days++; if (days <= T) throw Error('Weather is missing for ' + add(sow, days)); const a = Array.from({ length: days }, (_, i) => m[add(sow, i)]); return { n: days, eto: a.map(x => x[0]), p: a.map(x => x[1]), u: a.map(x => x[2]), rh: a.map(x => x[3]), tx: a.map(x => x[4]), scaled: near };
   }
 
   /* soil map */
@@ -89,18 +89,19 @@ window.Live = (() => {
   }
 
   async function build(f, tell = () => { }) {
+    const cr = window.Engine.blend(f.crop, f.inter), SEASON = cr.l.reduce((a, b) => a + b, 0), full = cr.l[0] + cr.l[1]; C = { ini: .15, mid: cr.mid, end: cr.end, l: cr.l, nmax: .88 };
     const g = grid(f.ring), now = today(), sow = f.sow, over = between(sow, now) > SEASON, T = Math.min(between(sow, now), SEASON), n0 = Math.min(T + (over ? 1 : FORECAST + 1), SEASON + 1), cells = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (inside(x + .5, y + .5, g.px)) cells.push([x, y]);
     const a = area(g.px) * 100; let core = cells.map((_, i) => i); if (a > 1500) { const q = core.filter(i => edge(cells[i][0] + .5, cells[i][1] + .5, g.px) >= .5); if (q.length > 3) core = q; } const notes = [];
     tell('Getting the weather'); const W = weather(g.lat, g.lon, sow, n0, T); W.catch(() => { }); const G = land(g.lon, g.lat).catch(() => null), Q = f.soil === 'map' ? soil(g.lat, g.lon).catch(() => null) : null; let late = null;
-    const clear = await satellite(g, cells, core, add(sow, -45), over ? add(sow, SEASON) : now, (i, m) => tell(`Reading satellite photos, ${i} of ${m}`)); const w = await W; tell('Working out the water'); const n = w.n, c = crop(clear, sow, n), sm = Q && await Promise.race([Q, new Promise(r => setTimeout(r, 4000))]), sl = Q ? sm || window.Engine.SOILS.red : window.Engine.SOILS[f.soil], zm = Math.min(1, sl.zr || .9);
+    const clear = await satellite(g, cells, core, add(sow, -45), over ? add(sow, SEASON) : now, (i, m) => tell(`Reading satellite photos, ${i} of ${m}`)); const w = await W; tell('Working out the water'); const n = w.n, c = crop(clear, sow, n), sm = Q && await Promise.race([Q, new Promise(r => setTimeout(r, 4000))]), sl = Q ? sm || window.Engine.SOILS.red : window.Engine.SOILS[f.soil], zm = Math.max(.3, Math.min(cr.zr, sl.zr || .9));
     // The free soil service can be slow: go on with red loam and correct it when the answer comes.
     if (Q && !sm) { late = Q; notes.push('The soil map has not answered yet, so red loam is used for now. You can choose your soil in My fields.'); }
-    if (!c.kept.length) notes.push('No clear satellite photo yet, so the normal maize curve is used.'); else if (T - c.last > 15) notes.push(`The last clear satellite photo is ${T - c.last} days old, so growth after it is estimated.`);
-    if (c.kept.length && c.last >= 25 && c.last < 100 && c.kept[c.kept.length - 1].m < .3) notes.push(`The satellite sees almost no crop on this field ${c.last} days after sowing. Check the sowing date and the field corners.`);
-    const S = { start: sow, n, eto: w.eto, p: w.p, u: w.u, rh: w.rh, nd: c.nd, kcb: c.kcb, fc: c.fc, zr: Array.from({ length: n }, (_, i) => .3 + (zm - .3) * clamp(i / 55, 0, 1)) }, K = c.kept, xs = K.map(x => between(sow, x.d));
+    if (!c.kept.length) notes.push('No clear satellite photo yet, so the normal curve for this crop is used.'); else if (T - c.last > 15) notes.push(`The last clear satellite photo is ${T - c.last} days old, so growth after it is estimated.`);
+    if (c.kept.length && c.last >= 25 && c.last < SEASON - 25 && c.kept[c.kept.length - 1].m < .3) notes.push(`The satellite sees almost no crop on this field ${c.last} days after sowing. Check the sowing date and the field corners.`);
+    const S = { start: sow, n, eto: w.eto, p: w.p, u: w.u, rh: w.rh, nd: c.nd, kcb: c.kcb, fc: c.fc, zr: Array.from({ length: n }, (_, i) => .3 + (zm - .3) * clamp(i / full, 0, 1)) }, K = c.kept, xs = K.map(x => between(sow, x.d));
     const cellND = cells.map((_, i) => { if (!K.length) return c.nd; const dv = lerpDays(xs, K.map(x => x.v[i] == null ? 0 : x.v[i] - x.m), n); return c.nd.map((v, d) => clamp(v + dv[d], .02, .95)); });
     const cellS = cellND.map(nd => { const q = nd.map(v => (v - c.nmin) / (C.nmax - c.nmin)); return { ...S, nd, kcb: q.map(v => clamp(C.mid * v, C.ini, C.mid)), fc: q.map(v => clamp(v, .001, .99)) }; });
-    return { S, T, over, cells, cellS, poly: g.px, area: a, soil: sl, notes, nmin: c.nmin, bare: c.bare, scaled: w.scaled, last: K.length ? K[K.length - 1].d : null, sat: K.map(x => between(sow, x.d)), film: K.slice(-14).map(x => ({ d: x.d, i: between(sow, x.d), url: item(g, x.id, 96, Math.round(96 * g.h / g.w), 'assets=visual&asset_bidx=' + encodeURIComponent('visual|1,2,3')) })), gw: g.w, gh: g.h, ground: { x: g.w / 2 - 48, y: g.h / 2 - 48, w: 96 }, photo: await G, late };
+    return { S, T, over, crop: cr, end: SEASON, tx: w.tx, cells, cellS, poly: g.px, area: a, soil: sl, notes, nmin: c.nmin, bare: c.bare, scaled: w.scaled, last: K.length ? K[K.length - 1].d : null, sat: K.map(x => between(sow, x.d)), film: K.slice(-14).map(x => ({ d: x.d, i: between(sow, x.d), url: item(g, x.id, 96, Math.round(96 * g.h / g.w), 'assets=visual&asset_bidx=' + encodeURIComponent('visual|1,2,3')) })), gw: g.w, gh: g.h, ground: { x: g.w / 2 - 48, y: g.h / 2 - 48, w: 96 }, photo: await G, late };
   }
   const search = async q => (await (await get('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=' + encodeURIComponent(q), 720)).json()).map(r => ({ name: r.display_name.split(', ').slice(0, 3).join(', '), lat: +r.lat, lon: +r.lon }));
   return { build, search, ringArea, today, add, between };
